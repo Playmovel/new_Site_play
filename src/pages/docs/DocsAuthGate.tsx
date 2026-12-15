@@ -1,23 +1,13 @@
 import { useState, type FormEvent } from "react";
 import DocsPage from "./DocsPage";
-import { loginDocs } from "../../services/docsAuthService";
+import { entrarNaDocs, type DocsAcesso } from "../../services/docsAuthService";
 import "./docs.css";
 
 /**
- * Protege a /docs: só mostra a documentação depois do login (CPF + senha),
- * validado pelo mesmo /api/login do SGM. Guarda apenas um flag de sessão no
- * sessionStorage (por aba) — não o token.
+ * Protege a /docs: a documentação só existe depois do login (CPF + senha do
+ * SGM), porque a coleção vem do infiniti e só para o staff da Play (ver
+ * docsAuthService). O acesso fica só na memória: recarregar pede o login de novo.
  */
-const KEY = "play-docs-auth";
-
-function readSession(): { name: string } | null {
-  try {
-    const raw = sessionStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as { name: string }) : null;
-  } catch {
-    return null;
-  }
-}
 
 function formatCpf(v: string) {
   const d = v.replace(/\D/g, "").slice(0, 11);
@@ -28,7 +18,7 @@ function formatCpf(v: string) {
 }
 
 export default function DocsAuthGate() {
-  const [user, setUser] = useState<{ name: string } | null>(() => readSession());
+  const [acesso, setAcesso] = useState<DocsAcesso | null>(null);
   const [cpf, setCpf] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -40,9 +30,8 @@ export default function DocsAuthGate() {
     setError("");
     setLoading(true);
     try {
-      const u = await loginDocs(cpf, password);
-      try { sessionStorage.setItem(KEY, JSON.stringify(u)); } catch { /* ignore */ }
-      setUser(u);
+      setAcesso(await entrarNaDocs(cpf, password));
+      setPassword("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível entrar.");
     } finally {
@@ -51,14 +40,13 @@ export default function DocsAuthGate() {
   };
 
   const logout = () => {
-    try { sessionStorage.removeItem(KEY); } catch { /* ignore */ }
-    setUser(null);
+    setAcesso(null);
     setCpf("");
     setPassword("");
     setError("");
   };
 
-  if (user) return <DocsPage onLogout={logout} />;
+  if (acesso) return <DocsPage data={acesso.data} onLogout={logout} />;
 
   return (
     <div className="docs-login">

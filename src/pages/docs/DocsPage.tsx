@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import rawData from "./docs-data.json";
 import "./docs.css";
 
 /* ---- Tipos ---- */
@@ -30,9 +29,11 @@ interface Collection {
   total: number;
   tree: TreeNode[];
 }
-interface DocsData { collections: Collection[] }
-
-const data = rawData as unknown as DocsData;
+/**
+ * A coleção não vai no JS do site: ela chega do infiniti depois do login
+ * (POST /api/docs-api/colecao, só staff da Play). Ver docsAuthService.
+ */
+export interface DocsData { collections: Collection[] }
 
 function flatten(nodes: TreeNode[]): Endpoint[] {
   const out: Endpoint[] = [];
@@ -168,7 +169,7 @@ function EndpointView({ ep, baseUrl }: { ep: Endpoint; baseUrl: string }) {
 }
 
 /* ---- Página ---- */
-export default function DocsPage({ onLogout }: { onLogout?: () => void }) {
+export default function DocsPage({ data, onLogout }: { data: DocsData; onLogout?: () => void }) {
   const [colId, setColId] = useState(data.collections[0]?.id ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -176,7 +177,7 @@ export default function DocsPage({ onLogout }: { onLogout?: () => void }) {
 
   const col = useMemo(
     () => data.collections.find((c) => c.id === colId) ?? data.collections[0],
-    [colId],
+    [colId, data],
   );
   const allEndpoints = useMemo(() => flatten(col.tree), [col]);
   const selected = useMemo(
